@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build & runtime outputs
+dist/
+*.tsbuildinfo
+.expo/
+
+# Environment & confidential configs
+.env
+.env.*
+!.env.example
+*.local.json
+.poc-token.json
+
+# Signing keys, certificates & mobile secrets
+*.keystore
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+firebase-service-account.json
+*-adminsdk-*.json
+google-services.json
+google-service-info.plist
+
+# Binaries, packages & database dumps
+*.exe
+*.apk
+*.aab
+*.dump
+
+# OS files
+.DS_Store
+Thumbs.db
