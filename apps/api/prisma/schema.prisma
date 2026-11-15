@@ -15,5 +15,43 @@ model User {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
+  accounts EmailAccount[]
+
   @@map("users")
+}
+
+enum AccountStatus {
+  CONNECTED
+  NEEDS_REAUTH
+}
+
+model EmailAccount {
+  id                    String        @id @default(uuid())
+  userId                String
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailAddress          String
+  encryptedRefreshToken String
+  iv                    String
+  authTag               String
+  keyVersion            Int           @default(1)
+  status                AccountStatus @default(CONNECTED)
+  historyId             String?
+  watchExpiration       DateTime?     @db.Timestamptz(3)
+  lastSyncedAt          DateTime?     @db.Timestamptz(3)
+  lastError             String?
+  createdAt             DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, emailAddress])
+  @@map("email_accounts")
+}
+
+model OAuthState {
+  state     String    @id
+  userId    String
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@map("oauth_states")
 }

@@ -7,6 +7,7 @@ import { requestId } from "./middleware/requestId";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 import { healthRouter } from "./modules/health/health.routes";
 import { authRouter } from "./modules/auth/auth.routes";
+import { accountsRouter } from "./modules/accounts/accounts.routes";
 
 export function createApp() {
   const app = express();
@@ -38,6 +39,7 @@ export function createApp() {
 
   app.use(healthRouter);
   app.use(authRouter);
+  app.use(accountsRouter);
 
   // Order matters: 404 for anything unmatched, then the single error funnel.
   app.use(notFound);

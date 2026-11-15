@@ -11,7 +11,13 @@ const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((v) => v === "true"),
-  TOKEN_ENCRYPTION_KEY: z.string().optional(),
+  TOKEN_ENCRYPTION_KEY: z
+    .string()
+    .min(1, "TOKEN_ENCRYPTION_KEY is required to store Gmail tokens"),
+  GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
+  GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
+  GOOGLE_REDIRECT_URI: z.string().url("GOOGLE_REDIRECT_URI must be a full URL"),
+  OAUTH_DONE_URL: z.string().url("OAUTH_DONE_URL must be a full URL"),
   LOG_LEVEL: z.string().default("info"),
 });
 
@@ -31,3 +37,16 @@ if (!parsed.success) {
 
 export const env = Object.freeze(parsed.data);
 export const isProd = env.NODE_ENV === "production";
+
+/** The 32-byte AES key, decoded once at boot. Fails early if it is the wrong size. */
+export const encryptionKey: Buffer = (() => {
+  const key = Buffer.from(env.TOKEN_ENCRYPTION_KEY, "base64");
+  if (key.length !== 32) {
+    console.error(
+      `\nTOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes (got ${key.length}).\n` +
+        `Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"\n`,
+    );
+    process.exit(1);
+  }
+  return key;
+})();
