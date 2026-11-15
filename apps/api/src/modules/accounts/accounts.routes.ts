@@ -11,7 +11,7 @@ import { authenticate, type AuthedRequest } from "../../middleware/auth";
 export const accountsRouter = Router();
 
 const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
-const STATE_TTL_MS = 10 * 60 * 1000;
+const STATE_TTL_MS = 2 * 60 * 60 * 1000;
 
 function queryString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
