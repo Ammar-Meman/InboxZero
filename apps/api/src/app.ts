@@ -8,6 +8,8 @@ import { errorHandler, notFound } from "./middleware/errorHandler";
 import { healthRouter } from "./modules/health/health.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { accountsRouter } from "./modules/accounts/accounts.routes";
+import { syncRouter } from "./modules/sync/sync.routes";
+import { emailsRouter } from "./modules/emails/emails.routes";
 
 export function createApp() {
   const app = express();
@@ -40,6 +42,8 @@ export function createApp() {
   app.use(healthRouter);
   app.use(authRouter);
   app.use(accountsRouter);
+  app.use(syncRouter);
+  app.use(emailsRouter);
 
   // Order matters: 404 for anything unmatched, then the single error funnel.
   app.use(notFound);

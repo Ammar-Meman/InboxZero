@@ -16,6 +16,7 @@ model User {
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
   accounts EmailAccount[]
+  emails   Email[]
 
   @@map("users")
 }
@@ -23,6 +24,13 @@ model User {
 enum AccountStatus {
   CONNECTED
   NEEDS_REAUTH
+}
+
+enum SyncStatus {
+  IDLE
+  RUNNING
+  COMPLETED
+  FAILED
 }
 
 model EmailAccount {
@@ -39,8 +47,16 @@ model EmailAccount {
   watchExpiration       DateTime?     @db.Timestamptz(3)
   lastSyncedAt          DateTime?     @db.Timestamptz(3)
   lastError             String?
-  createdAt             DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime      @updatedAt @db.Timestamptz(3)
+
+  syncStatus    SyncStatus @default(IDLE)
+  syncProcessed Int        @default(0)
+  syncTotal     Int        @default(0)
+  syncError     String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  emails Email[]
 
   @@unique([userId, emailAddress])
   @@map("email_accounts")
@@ -54,4 +70,57 @@ model OAuthState {
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
 
   @@map("oauth_states")
+}
+
+enum Category {
+  IMPORTANT
+  NORMAL
+  PROMOTION
+  LOW_PRIORITY
+}
+
+enum Feedback {
+  MATTERS
+  NOT_MATTERS
+}
+
+model Email {
+  id         String @id @default(uuid())
+  userId     String
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId  String
+  account    EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  providerMessageId String
+  threadId          String
+
+  senderName    String?
+  senderAddress String
+  senderDomain  String
+  subject       String
+  snippet       String
+  labelIds      String[]
+
+  isRead            Boolean
+  isDirectRecipient Boolean
+  hasListHeaders    Boolean
+
+  receivedAt DateTime @db.Timestamptz(3)
+
+  category          Category
+  displayCategory   Category
+  priorityScore     Int
+  reason            Json
+  classificationVersion String @default("1.0.0")
+  feedback          Feedback?
+
+  deletedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([accountId, providerMessageId])
+  @@index([userId, receivedAt(sort: Desc)])
+  @@index([userId, displayCategory, receivedAt(sort: Desc)])
+  @@index([accountId, receivedAt(sort: Desc)])
+  @@map("emails")
 }

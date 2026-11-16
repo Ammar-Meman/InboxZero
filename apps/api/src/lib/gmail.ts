@@ -6,7 +6,7 @@ const GMAIL_BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
 /**
  * Every Gmail call goes through here so there is exactly one place that knows
- * about auth headers, the 401 retry and error shape.
+ * about auth headers, the 401 retry and the error shape.
  */
 export async function gmailFetch<T>(
   accountId: string,
@@ -60,4 +60,47 @@ export type GmailProfile = {
 
 export function getProfile(accountId: string): Promise<GmailProfile> {
   return gmailFetch<GmailProfile>(accountId, "/profile");
+}
+
+export type GmailMessageRef = { id: string; threadId: string };
+
+export type GmailListResponse = {
+  messages?: GmailMessageRef[];
+  nextPageToken?: string;
+  resultSizeEstimate?: number;
+};
+
+/** Lists message ids only. One page is 500 ids for 5 quota units. */
+export function listMessages(
+  accountId: string,
+  params: { query: string; pageToken?: string; maxResults?: number },
+): Promise<GmailListResponse> {
+  return gmailFetch<GmailListResponse>(accountId, "/messages", {
+    labelIds: "INBOX",
+    q: params.query,
+    maxResults: String(params.maxResults ?? 500),
+    pageToken: params.pageToken,
+    fields: "nextPageToken,resultSizeEstimate,messages/id,messages/threadId",
+  });
+}
+
+export type GmailMessage = {
+  id: string;
+  threadId: string;
+  labelIds?: string[];
+  snippet?: string;
+  internalDate?: string;
+  payload?: { headers?: { name: string; value: string }[] };
+};
+
+/**
+ * Reads one message's headers. Costs 20 quota units, which is why the importer
+ * throttles: 300 requests per minute per account is the hard ceiling.
+ */
+export function getMessage(accountId: string, messageId: string): Promise<GmailMessage> {
+  return gmailFetch<GmailMessage>(accountId, `/messages/${encodeURIComponent(messageId)}`, {
+    format: "metadata",
+    metadataHeaders: ["From", "To", "Subject", "List-Unsubscribe", "List-Id"],
+    fields: "id,threadId,labelIds,snippet,internalDate,payload/headers",
+  });
 }

@@ -2,11 +2,19 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { logger } from "./lib/logger";
 import { prisma } from "./lib/prisma";
+import { recoverInterruptedImports } from "./modules/sync/importService";
 
 const app = createApp();
 
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, "inboxzero api listening");
+
+  // Nothing can genuinely be RUNNING at boot, so clear the lie left by a crash.
+  void recoverInterruptedImports()
+    .then((count) => {
+      if (count > 0) logger.warn({ count }, "marked interrupted imports as failed");
+    })
+    .catch((err) => logger.error({ err }, "boot recovery failed"));
 });
 
 let shuttingDown = false;
