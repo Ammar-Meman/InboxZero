@@ -148,7 +148,7 @@ export function listHistory(
       "history/labelsRemoved/message/labelIds",
       "nextPageToken",
       "historyId",
-    ],
+    ].join(","),
   });
 }
 
