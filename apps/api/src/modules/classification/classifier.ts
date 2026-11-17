@@ -24,9 +24,13 @@ export type Classification = {
   reason: ClassificationReason;
 };
 
-const VERSION = "1.0.0";
+const VERSION = "1.2.2";
 
-/** Money, security and account events. These must never be treated as bulk noise. */
+/**
+ * Money, security and account events.
+ * "transaction" alone was too broad (marketing mail says "transaction history"),
+ * so it now requires the word "alert" next to it.
+ */
 const TRANSACTIONAL = [
   /verification code/i,
   /\botp\b/i,
@@ -37,18 +41,52 @@ const TRANSACTIONAL = [
   /payment due/i,
   /password reset/i,
   /login attempt/i,
-  /transaction/i,
+  /transaction alert/i,
+  /\bdebited\b/i,
+  /\bcredited\b/i,
+  /new sign-?in/i,
+  /recovery (email|phone|address)/i,
+  /app password/i,
+  /2-step verification|two-step verification/i,
 ];
 
-const ACTION = [
-  /\binvoice\b/i,
+/**
+ * Words that ask something of you. Graded, because "deadline" and "offer" are
+ * not the same threat, and because a message can contain several of them.
+ * "due" alone is excluded - "due to maintenance" is not a deadline; "due date" is.
+ */
+const STRONG_ACTION = [
   /\bdeadline\b/i,
-  /\binterview\b/i,
-  /\bpayment\b/i,
   /\burgent\b/i,
   /action required/i,
+  /\boverdue\b/i,
+  /payment due/i,
+  /\bdue date\b/i,
+  /\bdue (on|by|in|within|today|tomorrow)\b/i,
+  /\bexpir(e|es|ing|ed)\b/i,
+];
+
+const WEAK_ACTION = [
+  /\bpayment\b/i,
+  /\binvoice\b/i,
+  /\binterview\b/i,
   /\boffer\b/i,
-  /\bdue\b/i,
+  /\breminder\b/i,
+  /\bsubmission\b/i,
+];
+
+const KEYWORD_CAP = 30;
+
+/**
+ * Good news words. On their own they are worthless - "Congratulations, you have
+ * been selected for a 20% discount" is a promotion. They only count when a human
+ * wrote to you directly and it is not a bulk send, where they are a real tiebreak.
+ */
+const ACHIEVEMENT = [
+  /congratulations/i,
+  /\bselected\b/i,
+  /you have been chosen/i,
+  /\bshortlisted\b/i,
 ];
 
 const NO_REPLY = /^(no-?reply|do-?not-?reply|noreply|donotreply|notifications?|alerts?|billing)(@|\+|-|$)/i;
@@ -59,7 +97,6 @@ export function isNoReplySender(address: string): boolean {
 
 /**
  * Pure function: same signals in, same result out. No clock, no network, no database.
- * That is what makes it testable and explainable.
  */
 export function classify(signals: Signals): Classification {
   let score = 0;
@@ -82,13 +119,26 @@ export function classify(signals: Signals): Classification {
 
   if (transactional) {
     add("transactional_keyword", 30);
-  } else if (ACTION.some((re) => re.test(text))) {
-    add("action_keyword", 10);
+  } else {
+    const strongHits = STRONG_ACTION.filter((re) => re.test(text)).length;
+    const weakHits = WEAK_ACTION.filter((re) => re.test(text)).length;
+    const keywordPoints = Math.min(strongHits * 20 + weakHits * 10, KEYWORD_CAP);
+
+    if (keywordPoints > 0) {
+      add("action_keyword", keywordPoints);
+    }
+
+    const personal = signals.isDirectRecipient && !signals.hasListHeaders;
+    if (personal && ACHIEVEMENT.some((re) => re.test(text))) {
+      // 10, matching a weak action word: "you've been selected" is as actionable
+      // as "payment". 8 was arbitrary and left genuine mail 2 points short of 70.
+      add("achievement_keyword", 10);
+    }
   }
 
   const clamped = Math.max(0, Math.min(100, score));
 
-  // The override. Without it, a bank alert from no-reply@ carrying List-Unsubscribe
+  // The override. Without it a bank alert from no-reply@ carrying List-Unsubscribe
   // scores 25 + 30 - 10 - 15 = 30 and lands in LOW_PRIORITY.
   if (transactional) {
     const floored = Math.max(clamped, 70);

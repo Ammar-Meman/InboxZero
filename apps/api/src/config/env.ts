@@ -18,6 +18,9 @@ const EnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
   GOOGLE_REDIRECT_URI: z.string().url("GOOGLE_REDIRECT_URI must be a full URL"),
   OAUTH_DONE_URL: z.string().url("OAUTH_DONE_URL must be a full URL"),
+  PUBSUB_TOPIC: z.string().optional(),
+  WEBHOOK_SECRET: z.string().optional(),
+  CRON_SECRET: z.string().optional(),
   LOG_LEVEL: z.string().default("info"),
 });
 

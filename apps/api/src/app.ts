@@ -10,6 +10,7 @@ import { authRouter } from "./modules/auth/auth.routes";
 import { accountsRouter } from "./modules/accounts/accounts.routes";
 import { syncRouter } from "./modules/sync/sync.routes";
 import { emailsRouter } from "./modules/emails/emails.routes";
+import { gmailRouter } from "./modules/gmail/gmail.routes";
 
 export function createApp() {
   const app = express();
@@ -44,6 +45,7 @@ export function createApp() {
   app.use(accountsRouter);
   app.use(syncRouter);
   app.use(emailsRouter);
+  app.use(gmailRouter);
 
   // Order matters: 404 for anything unmatched, then the single error funnel.
   app.use(notFound);
