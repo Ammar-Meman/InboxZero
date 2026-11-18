@@ -3,6 +3,7 @@ import { getMessage, getProfile, listHistory } from "../../lib/gmail";
 import { normalizeMessage } from "./normalize";
 import { AppError } from "../../lib/errors";
 import { logger } from "../../lib/logger";
+import { sendAlertForEmail } from "../notifications/notifier";
 
 export type ChangeResult = {
   added: number;
@@ -110,8 +111,12 @@ async function run(accountId: string): Promise<ChangeResult> {
     try {
       const message = await getMessage(accountId, providerId);
       const row = normalizeMessage(message, ctx);
-      await prisma.email.create({ data: row });
+      const created = await prisma.email.create({ data: row });
       addedCount += 1;
+
+      // Only alert from here - never from the backfill importer.
+      const outcome = await sendAlertForEmail(created.id);
+      if (outcome !== "skipped") logger.info({ emailId: created.id, outcome }, "alert decision");
     } catch (err) {
       const code = (err as { code?: string }).code;
       if (code === "P2002") continue; // already stored

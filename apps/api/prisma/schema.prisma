@@ -17,6 +17,8 @@ model User {
 
   accounts EmailAccount[]
   emails   Email[]
+  devices  DeviceToken[]
+  notifications NotificationLog[]
 
   @@map("users")
 }
@@ -115,6 +117,7 @@ model Email {
   feedback          Feedback?
 
   deletedAt DateTime? @db.Timestamptz(3)
+  notifications NotificationLog[]
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt DateTime  @updatedAt @db.Timestamptz(3)
 
@@ -123,4 +126,37 @@ model Email {
   @@index([userId, displayCategory, receivedAt(sort: Desc)])
   @@index([accountId, receivedAt(sort: Desc)])
   @@map("emails")
+}
+
+enum NotifStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model DeviceToken {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expoPushToken String   @unique
+  platform      String   @default("android")
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("device_tokens")
+}
+
+model NotificationLog {
+  id        String      @id @default(uuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailId   String
+  email     Email       @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  dedupeKey String      @unique
+  status    NotifStatus @default(PENDING)
+  error     String?
+  sentAt    DateTime?   @db.Timestamptz(3)
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notification_logs")
 }
