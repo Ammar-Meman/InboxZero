@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "InboxZero",
+    "slug": "inboxzero",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0f1115"
+    },
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0f1115",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "com.inboxzero.app",
+      "googleServicesFile": "./google-services.json"
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#4ade80"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2b6dd33d-7429-4aca-80f1-634d854df9b0"
+      }
+    },
+    "owner": "ammarmeman"
+  }
+}
