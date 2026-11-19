@@ -1,13 +1,22 @@
 import * as SecureStore from "expo-secure-store";
 
 // ── Backend API URL ──────────────────────────────────────────
-// Configurable via EXPO_PUBLIC_API_URL in apps/mobile/.env.
-// Dev default: local LAN IP or localhost:4000.
-// Prod: Render public URL (e.g., https://inboxzero-api.onrender.com)
-const API_BASE = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
-// ──────────────────────────────────────────────────────────────
-
+// Default to the computer's current Wi-Fi LAN IP or env variable.
+// User can also customize this right from the login screen.
+const DEFAULT_API_BASE =
+  process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+const API_URL_KEY = "inboxzero_api_url";
 const TOKEN_KEY = "inboxzero_jwt";
+
+export async function getApiBase(): Promise<string> {
+  const custom = await SecureStore.getItemAsync(API_URL_KEY);
+  return custom?.trim() || DEFAULT_API_BASE;
+}
+
+export async function setApiBase(url: string): Promise<void> {
+  const cleaned = url.trim().replace(/\/+$/, "");
+  await SecureStore.setItemAsync(API_URL_KEY, cleaned);
+}
 
 export async function getToken(): Promise<string | null> {
   return SecureStore.getItemAsync(TOKEN_KEY);
@@ -41,6 +50,7 @@ export async function api<T = unknown>(
   path: string,
   opts: RequestOptions = {},
 ): Promise<T> {
+  const baseUrl = await getApiBase();
   const token = await getToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -48,7 +58,7 @@ export async function api<T = unknown>(
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${baseUrl}${path}`, {
     method: opts.method ?? "GET",
     headers,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -68,8 +78,3 @@ export async function api<T = unknown>(
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
-
-export function getApiBase() {
-  return API_BASE;
-}
-
