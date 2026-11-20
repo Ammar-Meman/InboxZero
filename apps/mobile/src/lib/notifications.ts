@@ -40,24 +40,26 @@ export async function registerForPushNotifications(): Promise<string | null> {
     return null;
   }
 
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
-  const tokenData = await Notifications.getExpoPushTokenAsync({
-    projectId,
-  });
-
-  const expoPushToken = tokenData.data;
-
-  // Register with backend.
   try {
+    const projectId =
+      Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+
+    const tokenData = await Notifications.getExpoPushTokenAsync({
+      projectId,
+    });
+
+    const expoPushToken = tokenData.data;
+
+    // Register with backend.
     await api("/devices", {
       method: "POST",
       body: { expoPushToken, platform: Platform.OS },
     });
-  } catch (err) {
-    console.warn("Failed to register push token:", err);
+    return expoPushToken;
+  } catch (err: any) {
+    console.warn("Failed to get or register push token:", err?.message || err);
+    return null;
   }
-
-  return expoPushToken;
 }
 
 /**

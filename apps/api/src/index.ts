@@ -3,6 +3,7 @@ import { env } from "./config/env";
 import { logger } from "./lib/logger";
 import { prisma } from "./lib/prisma";
 import { recoverInterruptedImports } from "./modules/sync/importService";
+import { handleGmailChange } from "./modules/sync/handleGmailChange";
 
 const app = createApp();
 
@@ -15,6 +16,28 @@ const server = app.listen(env.PORT, () => {
       if (count > 0) logger.warn({ count }, "marked interrupted imports as failed");
     })
     .catch((err) => logger.error({ err }, "boot recovery failed"));
+
+  // When Pub/Sub is configured, Gmail pushes changes to /gmail/webhook in real time.
+  // Otherwise fall back to polling every 20 seconds (useful for local development).
+  if (env.PUBSUB_TOPIC) {
+    logger.info({ topic: env.PUBSUB_TOPIC }, "Pub/Sub configured — polling disabled");
+  } else {
+    logger.info("No PUBSUB_TOPIC — falling back to 20s polling");
+    const pollInterval = setInterval(async () => {
+      try {
+        const accounts = await prisma.emailAccount.findMany({
+          where: { status: "CONNECTED" },
+          select: { id: true },
+        });
+        for (const account of accounts) {
+          await handleGmailChange(account.id).catch(() => undefined);
+        }
+      } catch {
+        // ignore
+      }
+    }, 20_000);
+    pollInterval.unref();
+  }
 });
 
 let shuttingDown = false;
