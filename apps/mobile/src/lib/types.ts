@@ -72,3 +72,18 @@ export interface DigestResponse {
   needsYou: EmailSummary[];
 }
 
+export interface EmailsSummaryResponse {
+  unreadTotal: number;
+  byCategory: Record<Category, number>;
+  byAccount: Record<string, number>;
+}
+
+export type DrawerRoute = "Inbox" | "Digest" | "Settings";
+
+export interface MailboxFilter {
+  category: Category | null;
+  accountId: string | null;
+  label: string;
+}
+
+
