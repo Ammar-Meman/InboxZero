@@ -43,6 +43,7 @@ emailsRouter.get("/emails", authenticate, async (req, res) => {
   const accountId = typeof req.query.accountId === "string" ? req.query.accountId : undefined;
   const category = typeof req.query.category === "string" ? req.query.category : undefined;
   const cursorRaw = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
+  const searchRaw = typeof req.query.q === "string" ? req.query.q.trim() : "";
   const unreadOnly = req.query.unread === "true";
 
   if (category && !CATEGORIES.includes(category as CategoryName)) {
@@ -53,6 +54,16 @@ emailsRouter.get("/emails", authenticate, async (req, res) => {
   if (accountId) filters.push({ accountId });
   if (category) filters.push({ displayCategory: category as CategoryName });
   if (unreadOnly) filters.push({ isRead: false });
+  if (searchRaw) {
+    filters.push({
+      OR: [
+        { subject: { contains: searchRaw, mode: "insensitive" } },
+        { senderName: { contains: searchRaw, mode: "insensitive" } },
+        { senderAddress: { contains: searchRaw, mode: "insensitive" } },
+        { snippet: { contains: searchRaw, mode: "insensitive" } },
+      ],
+    });
+  }
 
   if (cursorRaw) {
     const { receivedAt, id } = parseCursor(cursorRaw);
@@ -81,6 +92,42 @@ emailsRouter.get("/emails", authenticate, async (req, res) => {
         : null,
     },
   });
+});
+
+emailsRouter.get("/emails/summary", authenticate, async (req, res) => {
+  const { id: userId } = (req as AuthedRequest).user;
+
+  const [catUnread, accountUnread] = await Promise.all([
+    prisma.email.groupBy({
+      by: ["displayCategory"],
+      where: { userId, deletedAt: null, isRead: false },
+      _count: { _all: true },
+    }),
+    prisma.email.groupBy({
+      by: ["accountId"],
+      where: { userId, deletedAt: null, isRead: false },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const byCategory: Record<CategoryName, number> = {
+    IMPORTANT: 0,
+    NORMAL: 0,
+    PROMOTION: 0,
+    LOW_PRIORITY: 0,
+  };
+  let unreadTotal = 0;
+  for (const row of catUnread) {
+    byCategory[row.displayCategory] = row._count._all;
+    unreadTotal += row._count._all;
+  }
+
+  const byAccount: Record<string, number> = {};
+  for (const row of accountUnread) {
+    byAccount[row.accountId] = row._count._all;
+  }
+
+  res.json({ unreadTotal, byCategory, byAccount });
 });
 
 emailsRouter.get("/emails/:id", authenticate, async (req, res) => {
