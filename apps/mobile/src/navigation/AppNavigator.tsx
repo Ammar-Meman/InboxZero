@@ -1,67 +1,109 @@
-import React, { useCallback, useRef } from "react";
-import { NavigationContainer, type NavigationContainerRef } from "@react-navigation/native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { View, StyleSheet } from "react-native";
+import {
+  NavigationContainer,
+  type NavigationContainerRef,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { Text } from "react-native";
+import { api } from "../lib/api";
 import { InboxScreen } from "../screens/InboxScreen";
 import { DigestScreen } from "../screens/DigestScreen";
 import { AccountsScreen } from "../screens/AccountsScreen";
 import { EmailDetailScreen } from "../screens/EmailDetailScreen";
+import { AppDrawer } from "../components/AppDrawer";
 import { useNotificationListeners } from "../lib/notifications";
-import { colors, fontSize } from "../lib/theme";
+import type {
+  DrawerRoute,
+  EmailAccount,
+  EmailsSummaryResponse,
+  MailboxFilter,
+} from "../lib/types";
+import { colors } from "../lib/theme";
 
 // ── Type definitions ──────────────────────────────────────────
 export type RootStackParamList = {
-  Tabs: undefined;
+  Main: undefined;
   EmailDetail: { id: string };
 };
 
-type TabParamList = {
-  Inbox: undefined;
-  Digest: undefined;
-  Accounts: undefined;
-};
-
 const Stack = createNativeStackNavigator<RootStackParamList>();
-const Tab = createBottomTabNavigator<TabParamList>();
 
-// ── Tab navigator ─────────────────────────────────────────────
-function TabIcon({ label, focused }: { label: string; focused: boolean }) {
-  const icons: Record<string, string> = {
-    Inbox: "📬",
-    Digest: "📊",
-    Accounts: "⚙️",
-  };
-  return (
-    <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>
-      {icons[label] ?? "●"}
-    </Text>
-  );
-}
+function MainContainer() {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeRoute, setActiveRoute] = useState<DrawerRoute>("Inbox");
+  const [filter, setFilter] = useState<MailboxFilter>({
+    category: null,
+    accountId: null,
+    label: "Inbox",
+  });
+  const [accounts, setAccounts] = useState<EmailAccount[]>([]);
+  const [summary, setSummary] = useState<EmailsSummaryResponse | null>(null);
 
-function TabsNavigator() {
+  const refreshSidebarData = useCallback(async () => {
+    try {
+      const [accRes, sumRes] = await Promise.all([
+        api<{ accounts: EmailAccount[] }>("/accounts"),
+        api<EmailsSummaryResponse>("/emails/summary"),
+      ]);
+      setAccounts(accRes.accounts);
+      setSummary(sumRes);
+    } catch {
+      // Non-fatal if offline or warming up.
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshSidebarData();
+  }, [refreshSidebarData]);
+
+  const handleOpenDrawer = useCallback(() => {
+    refreshSidebarData();
+    setDrawerOpen(true);
+  }, [refreshSidebarData]);
+
+  const handleSelectMailbox = useCallback((nextFilter: MailboxFilter) => {
+    setFilter(nextFilter);
+    setActiveRoute("Inbox");
+    setDrawerOpen(false);
+  }, []);
+
+  const handleNavigateRoute = useCallback((route: DrawerRoute) => {
+    setActiveRoute(route);
+    setDrawerOpen(false);
+  }, []);
+
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerStyle: { backgroundColor: colors.bg },
-        headerTintColor: colors.text,
-        headerTitleStyle: { fontWeight: "700" },
-        tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.cardBorder,
-        },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontSize: fontSize.xs, fontWeight: "600" },
-        tabBarIcon: ({ focused }) => (
-          <TabIcon label={route.name} focused={focused} />
-        ),
-      })}
-    >
-      <Tab.Screen name="Inbox" component={InboxScreen} />
-      <Tab.Screen name="Digest" component={DigestScreen} />
-      <Tab.Screen name="Accounts" component={AccountsScreen} />
-    </Tab.Navigator>
+    <View style={styles.main}>
+      {activeRoute === "Inbox" && (
+        <InboxScreen
+          filter={filter}
+          accounts={accounts}
+          onOpenDrawer={handleOpenDrawer}
+          onOpenDigest={() => setActiveRoute("Digest")}
+          onDataUpdated={refreshSidebarData}
+        />
+      )}
+      {activeRoute === "Digest" && (
+        <DigestScreen onOpenDrawer={handleOpenDrawer} />
+      )}
+      {activeRoute === "Settings" && (
+        <AccountsScreen
+          onOpenDrawer={handleOpenDrawer}
+          onAccountsChanged={refreshSidebarData}
+        />
+      )}
+
+      <AppDrawer
+        visible={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        activeRoute={activeRoute}
+        filter={filter}
+        accounts={accounts}
+        summary={summary}
+        onSelectMailbox={handleSelectMailbox}
+        onNavigateRoute={handleNavigateRoute}
+      />
+    </View>
   );
 }
 
@@ -80,23 +122,30 @@ export function AppNavigator() {
     <NavigationContainer ref={navRef}>
       <Stack.Navigator
         screenOptions={{
-          headerStyle: { backgroundColor: colors.bg },
+          headerStyle: { backgroundColor: colors.surface },
           headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: "700" },
+          headerTitleStyle: { fontWeight: "600" },
+          headerShadowVisible: false,
         }}
       >
         <Stack.Screen
-          name="Tabs"
-          component={TabsNavigator}
+          name="Main"
+          component={MainContainer}
           options={{ headerShown: false }}
         />
         <Stack.Screen
           name="EmailDetail"
           component={EmailDetailScreen}
-          options={{ title: "Email" }}
+          options={{ title: "Message" }}
         />
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
 
+const styles = StyleSheet.create({
+  main: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
+});
