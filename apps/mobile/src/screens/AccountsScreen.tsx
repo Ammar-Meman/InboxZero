@@ -1,22 +1,30 @@
 import React, { useCallback, useState } from "react";
 import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
   ActivityIndicator,
   Alert,
+  FlatList,
   RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useFocusEffect } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { AlertSoundSection } from "../components/AlertSoundSection";
+import { TopBar } from "../components/TopBar";
 import type { EmailAccount } from "../lib/types";
 import { colors, fontSize, spacing } from "../lib/theme";
 
-export function AccountsScreen() {
+interface Props {
+  onOpenDrawer: () => void;
+  onAccountsChanged?: () => void;
+}
+
+export function AccountsScreen({ onOpenDrawer, onAccountsChanged }: Props) {
   const { logout } = useAuth();
   const [accounts, setAccounts] = useState<EmailAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,8 +56,8 @@ export function AccountsScreen() {
         { method: "POST" },
       );
       await WebBrowser.openBrowserAsync(res.authorizationUrl);
-      // Refresh after the browser closes.
-      fetchAccounts();
+      await fetchAccounts();
+      onAccountsChanged?.();
     } catch (err: any) {
       Alert.alert("Error", err.message);
     }
@@ -60,6 +68,7 @@ export function AccountsScreen() {
     try {
       await api(`/accounts/${id}/sync`, { method: "POST" });
       Alert.alert("Sync started", "Emails are being imported in the background.");
+      onAccountsChanged?.();
     } catch (err: any) {
       Alert.alert("Sync failed", err.message);
     }
@@ -73,92 +82,140 @@ export function AccountsScreen() {
     ]);
   };
 
-  const renderAccount = ({ item }: { item: EmailAccount }) => (
-    <View style={styles.accountCard}>
-      <View style={styles.accountInfo}>
-        <Text style={styles.accountEmail}>{item.emailAddress}</Text>
-        <Text
-          style={[
-            styles.accountStatus,
-            item.status === "CONNECTED" ? styles.connected : styles.reauth,
-          ]}
-        >
-          {item.status === "CONNECTED" ? "● Connected" : "⚠ Needs re-auth"}
-        </Text>
-        {item.lastSyncedAt && (
-          <Text style={styles.meta}>
-            Last synced:{" "}
-            {new Date(item.lastSyncedAt).toLocaleString(undefined, {
-              month: "short",
-              day: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </Text>
-        )}
-      </View>
-      <TouchableOpacity
-        style={styles.syncButton}
-        onPress={() => syncAccount(item.id)}
-        disabled={syncing === item.id}
-      >
-        {syncing === item.id ? (
-          <ActivityIndicator color={colors.primary} size="small" />
-        ) : (
-          <Text style={styles.syncText}>Sync</Text>
-        )}
-      </TouchableOpacity>
-    </View>
-  );
-
-  if (loading) {
+  const renderAccount = ({ item }: { item: EmailAccount }) => {
+    const isConnected = item.status === "CONNECTED";
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} size="large" />
+      <View style={styles.accountCard}>
+        <View style={styles.accountInfo}>
+          <Text style={styles.accountEmail}>{item.emailAddress}</Text>
+          <View style={styles.statusRow}>
+            <Ionicons
+              name={isConnected ? "checkmark-circle" : "alert-circle-outline"}
+              size={14}
+              color={isConnected ? colors.primary : colors.warning}
+              style={{ marginRight: 5 }}
+            />
+            <Text
+              style={[
+                styles.accountStatus,
+                isConnected ? styles.connected : styles.reauth,
+              ]}
+            >
+              {isConnected ? "Connected" : "Needs re-auth"}
+            </Text>
+          </View>
+          {item.lastSyncedAt && (
+            <Text style={styles.meta}>
+              Last synced:{" "}
+              {new Date(item.lastSyncedAt).toLocaleString(undefined, {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </Text>
+          )}
+        </View>
+        <TouchableOpacity
+          style={styles.syncButton}
+          onPress={() => syncAccount(item.id)}
+          disabled={syncing === item.id}
+        >
+          {syncing === item.id ? (
+            <ActivityIndicator color={colors.accentText} size="small" />
+          ) : (
+            <View style={styles.syncInner}>
+              <Ionicons
+                name="sync-outline"
+                size={15}
+                color={colors.accentText}
+                style={{ marginRight: 4 }}
+              />
+              <Text style={styles.syncText}>Sync</Text>
+            </View>
+          )}
+        </TouchableOpacity>
       </View>
     );
-  }
+  };
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={accounts}
-        keyExtractor={(a) => a.id}
-        renderItem={renderAccount}
-        contentContainerStyle={styles.list}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              fetchAccounts();
-            }}
-            tintColor={colors.primary}
-          />
-        }
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>No accounts connected yet.</Text>
-        }
-        ListFooterComponent={
-          <View style={styles.footer}>
-            <TouchableOpacity style={styles.connectButton} onPress={connectAccount}>
-              <Text style={styles.connectText}>+ Connect Gmail Account</Text>
-            </TouchableOpacity>
+      <TopBar title="Settings" onOpenDrawer={onOpenDrawer} />
 
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-              <Text style={styles.logoutText}>Log Out</Text>
-            </TouchableOpacity>
-          </View>
-        }
-      />
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.accentText} size="large" />
+        </View>
+      ) : (
+        <FlatList
+          data={accounts}
+          keyExtractor={(a) => a.id}
+          renderItem={renderAccount}
+          contentContainerStyle={styles.list}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                fetchAccounts();
+              }}
+              tintColor={colors.accentText}
+            />
+          }
+          ListHeaderComponent={
+            <Text style={styles.sectionHeader}>Connected Gmail Accounts</Text>
+          }
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>No accounts connected yet.</Text>
+          }
+          ListFooterComponent={
+            <View style={styles.footer}>
+              <TouchableOpacity
+                style={styles.connectButton}
+                onPress={connectAccount}
+              >
+                <Ionicons
+                  name="add-outline"
+                  size={20}
+                  color="#ffffff"
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={styles.connectText}>Connect Gmail Account</Text>
+              </TouchableOpacity>
+
+              <AlertSoundSection />
+
+              <TouchableOpacity
+                style={styles.logoutButton}
+                onPress={handleLogout}
+              >
+                <Ionicons
+                  name="log-out-outline"
+                  size={18}
+                  color={colors.danger}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={styles.logoutText}>Log Out</Text>
+              </TouchableOpacity>
+            </View>
+          }
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.bg },
-  list: { padding: spacing.md, paddingBottom: 100 },
+  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  list: { padding: spacing.md, paddingBottom: 80 },
+  sectionHeader: {
+    color: colors.text,
+    fontSize: fontSize.lg,
+    fontWeight: "700",
+    marginBottom: spacing.sm,
+  },
   accountCard: {
     backgroundColor: colors.card,
     borderRadius: 10,
@@ -171,37 +228,59 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   accountInfo: { flex: 1, marginRight: spacing.md },
-  accountEmail: { color: colors.text, fontSize: fontSize.md, fontWeight: "600" },
-  accountStatus: { fontSize: fontSize.sm, marginTop: spacing.xs },
+  accountEmail: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "600",
+  },
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: spacing.xs,
+  },
+  accountStatus: { fontSize: fontSize.sm },
   connected: { color: colors.primary },
   reauth: { color: colors.warning },
-  meta: { color: colors.textMuted, fontSize: fontSize.xs, marginTop: spacing.xs },
+  meta: {
+    color: colors.textMuted,
+    fontSize: fontSize.xs,
+    marginTop: spacing.xs,
+  },
   syncButton: {
-    backgroundColor: colors.cardBorder,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
     borderRadius: 8,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.md - 2,
     paddingVertical: spacing.sm,
   },
-  syncText: { color: colors.primary, fontSize: fontSize.sm, fontWeight: "600" },
-  footer: { marginTop: spacing.lg },
+  syncInner: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  syncText: { color: colors.accentText, fontSize: fontSize.sm, fontWeight: "600" },
+  footer: { marginTop: spacing.sm },
   connectButton: {
-    backgroundColor: colors.primary,
+    flexDirection: "row",
+    backgroundColor: colors.accent,
     borderRadius: 10,
     padding: spacing.md,
     alignItems: "center",
+    justifyContent: "center",
   },
-  connectText: { color: colors.bg, fontSize: fontSize.md, fontWeight: "700" },
+  connectText: { color: "#ffffff", fontSize: fontSize.md, fontWeight: "600" },
   logoutButton: {
-    marginTop: spacing.md,
+    flexDirection: "row",
+    marginTop: spacing.lg,
     padding: spacing.md,
     alignItems: "center",
+    justifyContent: "center",
   },
-  logoutText: { color: colors.danger, fontSize: fontSize.md },
+  logoutText: { color: colors.danger, fontSize: fontSize.md, fontWeight: "600" },
   emptyText: {
     color: colors.textMuted,
     fontSize: fontSize.md,
     textAlign: "center",
-    marginTop: spacing.xl,
+    marginVertical: spacing.lg,
   },
 });
-

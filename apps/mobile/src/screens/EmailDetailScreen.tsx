@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
   ActivityIndicator,
   Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Ionicons } from "@expo/vector-icons";
 import { api } from "../lib/api";
 import type { EmailDetail, Feedback } from "../lib/types";
 import { colors, fontSize, spacing } from "../lib/theme";
@@ -66,7 +67,11 @@ export function EmailDetailScreen({ route }: Props) {
       );
       setEmail((prev) =>
         prev
-          ? { ...prev, feedback: res.feedback, displayCategory: res.displayCategory as any }
+          ? {
+              ...prev,
+              feedback: res.feedback,
+              displayCategory: res.displayCategory as any,
+            }
           : prev,
       );
     } catch (err: any) {
@@ -78,7 +83,7 @@ export function EmailDetailScreen({ route }: Props) {
   if (loading || !email) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} size="large" />
+        <ActivityIndicator color={colors.accentText} size="large" />
       </View>
     );
   }
@@ -88,7 +93,6 @@ export function EmailDetailScreen({ route }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Header */}
       <View style={styles.headerRow}>
         <View
           style={[
@@ -104,21 +108,20 @@ export function EmailDetailScreen({ route }: Props) {
       <Text style={styles.subject}>{email.subject || "(no subject)"}</Text>
 
       <Text style={styles.senderLine}>
-        From: {email.senderName ? `${email.senderName} <${email.senderAddress}>` : email.senderAddress}
+        From:{" "}
+        {email.senderName
+          ? `${email.senderName} <${email.senderAddress}>`
+          : email.senderAddress}
       </Text>
-      <Text style={styles.meta}>
-        To: {email.account.emailAddress}
-      </Text>
+      <Text style={styles.meta}>To: {email.account.emailAddress}</Text>
       <Text style={styles.meta}>
         {new Date(email.receivedAt).toLocaleString()}
       </Text>
 
-      {/* Snippet */}
       <View style={styles.snippetBox}>
         <Text style={styles.snippetText}>{email.snippet}</Text>
       </View>
 
-      {/* Score breakdown */}
       <Text style={styles.sectionTitle}>Score Breakdown</Text>
       <View style={styles.breakdownCard}>
         {matched.length === 0 && !override ? (
@@ -141,21 +144,37 @@ export function EmailDetailScreen({ route }: Props) {
         )}
         {override && (
           <View style={styles.reasonRow}>
-            <Text style={[styles.reasonLabel, { color: colors.warning }]}>
-              ⚡ {override.replace(/_/g, " ")}
+            <View style={styles.overrideLeft}>
+              <Ionicons
+                name="flash-outline"
+                size={14}
+                color={colors.warning}
+                style={{ marginRight: 6 }}
+              />
+              <Text style={[styles.reasonLabel, { color: colors.warning }]}>
+                {override.replace(/_/g, " ")}
+              </Text>
+            </View>
+            <Text style={[styles.reasonPoints, { color: colors.warning }]}>
+              min 70
             </Text>
-            <Text style={[styles.reasonPoints, { color: colors.warning }]}>min 70</Text>
           </View>
         )}
         <View style={[styles.reasonRow, styles.totalRow]}>
-          <Text style={[styles.reasonLabel, { fontWeight: "700" }]}>Total Score</Text>
-          <Text style={[styles.reasonPoints, { color: colors.primary, fontWeight: "700" }]}>
+          <Text style={[styles.reasonLabel, { fontWeight: "700" }]}>
+            Total Score
+          </Text>
+          <Text
+            style={[
+              styles.reasonPoints,
+              { color: colors.accentText, fontWeight: "700" },
+            ]}
+          >
             {email.priorityScore}
           </Text>
         </View>
       </View>
 
-      {/* Feedback buttons */}
       <Text style={styles.sectionTitle}>Your Feedback</Text>
       <View style={styles.feedbackRow}>
         <TouchableOpacity
@@ -168,13 +187,18 @@ export function EmailDetailScreen({ route }: Props) {
           }
           disabled={feedbackLoading}
         >
+          <Ionicons
+            name="thumbs-up-outline"
+            size={16}
+            color={email.feedback === "MATTERS" ? colors.text : colors.textMuted}
+          />
           <Text
             style={[
               styles.feedbackText,
               email.feedback === "MATTERS" && styles.feedbackTextActive,
             ]}
           >
-            👍 This Matters
+            This Matters
           </Text>
         </TouchableOpacity>
 
@@ -188,18 +212,22 @@ export function EmailDetailScreen({ route }: Props) {
           }
           disabled={feedbackLoading}
         >
+          <Ionicons
+            name="thumbs-down-outline"
+            size={16}
+            color={email.feedback === "NOT_MATTERS" ? colors.text : colors.textMuted}
+          />
           <Text
             style={[
               styles.feedbackText,
               email.feedback === "NOT_MATTERS" && styles.feedbackTextActive,
             ]}
           >
-            👎 Doesn't Matter
+            Doesn't Matter
           </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Labels */}
       {email.labelIds.length > 0 && (
         <>
           <Text style={styles.sectionTitle}>Gmail Labels</Text>
@@ -219,7 +247,12 @@ export function EmailDetailScreen({ route }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.md, paddingBottom: 60 },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.bg },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.bg,
+  },
 
   headerRow: {
     flexDirection: "row",
@@ -233,7 +266,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   badgeText: { color: "#fff", fontSize: fontSize.xs, fontWeight: "600" },
-  score: { color: colors.primary, fontSize: fontSize.md, fontWeight: "700" },
+  score: { color: colors.accentText, fontSize: fontSize.md, fontWeight: "700" },
 
   subject: {
     color: colors.text,
@@ -271,7 +304,13 @@ const styles = StyleSheet.create({
   reasonRow: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     paddingVertical: spacing.xs + 2,
+  },
+  overrideLeft: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
   },
   totalRow: {
     borderTopWidth: 1,
@@ -288,10 +327,13 @@ const styles = StyleSheet.create({
   },
   feedbackButton: {
     flex: 1,
+    flexDirection: "row",
+    gap: spacing.xs + 2,
     backgroundColor: colors.card,
     borderRadius: 10,
     padding: spacing.md,
     alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
     borderColor: colors.cardBorder,
   },
@@ -303,10 +345,14 @@ const styles = StyleSheet.create({
     borderColor: colors.danger,
     backgroundColor: "rgba(248,113,113,0.1)",
   },
-  feedbackText: { color: colors.textMuted, fontSize: fontSize.sm, fontWeight: "600" },
+  feedbackText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: "600",
+  },
   feedbackTextActive: { color: colors.text },
 
-  labelsRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  labelsRow: { flexWrap: "wrap", flexDirection: "row", gap: spacing.sm },
   labelChip: {
     backgroundColor: colors.cardBorder,
     borderRadius: 6,
@@ -315,4 +361,3 @@ const styles = StyleSheet.create({
   },
   labelText: { color: colors.textMuted, fontSize: fontSize.xs },
 });
-

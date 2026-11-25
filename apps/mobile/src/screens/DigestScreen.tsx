@@ -1,29 +1,35 @@
 import React, { useCallback, useState } from "react";
 import {
-  View,
-  Text,
-  FlatList,
-  StyleSheet,
   ActivityIndicator,
+  FlatList,
   RefreshControl,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Ionicons } from "@expo/vector-icons";
 import { api } from "../lib/api";
-import type { DigestResponse, EmailSummary } from "../lib/types";
+import type { DigestResponse } from "../lib/types";
 import { EmailCard } from "../components/EmailCard";
+import { TopBar } from "../components/TopBar";
 import { colors, fontSize, spacing } from "../lib/theme";
 
 type Nav = NativeStackNavigationProp<{ EmailDetail: { id: string } }>;
 
-const CATEGORY_EMOJI: Record<string, string> = {
-  IMPORTANT: "🔴",
-  NORMAL: "🔵",
-  PROMOTION: "🟣",
-  LOW_PRIORITY: "⚫",
+interface Props {
+  onOpenDrawer: () => void;
+}
+
+const CATEGORY_META: Record<string, { label: string; dotColor: string }> = {
+  IMPORTANT: { label: "Important", dotColor: colors.important },
+  NORMAL: { label: "Normal", dotColor: colors.normal },
+  PROMOTION: { label: "Promotions", dotColor: colors.promotion },
+  LOW_PRIORITY: { label: "Low Priority", dotColor: colors.lowPriority },
 };
 
-export function DigestScreen() {
+export function DigestScreen({ onOpenDrawer }: Props) {
   const navigation = useNavigation<Nav>();
   const [digest, setDigest] = useState<DigestResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,36 +55,46 @@ export function DigestScreen() {
 
   if (loading || !digest) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} size="large" />
+      <View style={styles.container}>
+        <TopBar title="Daily Digest" onOpenDrawer={onOpenDrawer} />
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.accentText} size="large" />
+        </View>
       </View>
     );
   }
 
   const header = (
     <View style={styles.summarySection}>
-      <Text style={styles.dateText}>📅 {digest.date}</Text>
-
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
           <Text style={styles.statNum}>{digest.total}</Text>
-          <Text style={styles.statLabel}>Total</Text>
+          <Text style={styles.statLabel}>Received Today</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={[styles.statNum, { color: colors.primary }]}>{digest.unread}</Text>
+          <Text style={[styles.statNum, { color: colors.accentText }]}>
+            {digest.unread}
+          </Text>
           <Text style={styles.statLabel}>Unread</Text>
         </View>
       </View>
 
       <View style={styles.countsCard}>
-        {(Object.entries(digest.counts) as [string, number][]).map(([cat, n]) => (
-          <View key={cat} style={styles.countRow}>
-            <Text style={styles.countLabel}>
-              {CATEGORY_EMOJI[cat] || "●"} {cat.replace("_", " ")}
-            </Text>
-            <Text style={styles.countValue}>{n}</Text>
-          </View>
-        ))}
+        {(Object.entries(digest.counts) as [string, number][]).map(([cat, n]) => {
+          const meta = CATEGORY_META[cat] ?? {
+            label: cat,
+            dotColor: colors.textMuted,
+          };
+          return (
+            <View key={cat} style={styles.countRow}>
+              <View style={styles.countLeft}>
+                <View style={[styles.dot, { backgroundColor: meta.dotColor }]} />
+                <Text style={styles.countLabel}>{meta.label}</Text>
+              </View>
+              <Text style={styles.countValue}>{n}</Text>
+            </View>
+          );
+        })}
       </View>
 
       {digest.needsYou.length > 0 && (
@@ -89,6 +105,12 @@ export function DigestScreen() {
 
   return (
     <View style={styles.container}>
+      <TopBar
+        title="Daily Digest"
+        subtitle={digest.date}
+        onOpenDrawer={onOpenDrawer}
+      />
+
       <FlatList
         data={digest.needsYou}
         keyExtractor={(e) => e.id}
@@ -107,15 +129,22 @@ export function DigestScreen() {
               setRefreshing(true);
               load();
             }}
-            tintColor={colors.primary}
+            tintColor={colors.accentText}
           />
         }
         ListEmptyComponent={
-          digest.total === 0 ? (
-            <Text style={styles.emptyText}>No emails today yet.</Text>
-          ) : (
-            <Text style={styles.emptyText}>Nothing needs your attention right now. 🎉</Text>
-          )
+          <View style={styles.emptyWrap}>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={34}
+              color={colors.textMuted}
+            />
+            <Text style={styles.emptyText}>
+              {digest.total === 0
+                ? "No emails today yet."
+                : "Nothing urgent needs your attention right now."}
+            </Text>
+          </View>
         }
       />
     </View>
@@ -124,12 +153,10 @@ export function DigestScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.bg },
-  list: { paddingBottom: 100 },
+  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  list: { paddingBottom: 48 },
 
   summarySection: { padding: spacing.md },
-  dateText: { color: colors.text, fontSize: fontSize.lg, fontWeight: "700", marginBottom: spacing.md },
-
   statsRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md },
   statBox: {
     flex: 1,
@@ -140,8 +167,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.cardBorder,
   },
-  statNum: { color: colors.text, fontSize: fontSize.xxl, fontWeight: "800" },
-  statLabel: { color: colors.textMuted, fontSize: fontSize.sm, marginTop: spacing.xs },
+  statNum: { color: colors.text, fontSize: fontSize.xxl, fontWeight: "700" },
+  statLabel: { color: colors.textMuted, fontSize: fontSize.xs, marginTop: spacing.xs },
 
   countsCard: {
     backgroundColor: colors.card,
@@ -154,23 +181,37 @@ const styles = StyleSheet.create({
   countRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: spacing.xs + 2,
+    alignItems: "center",
+    paddingVertical: spacing.xs + 3,
+  },
+  countLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   countLabel: { color: colors.text, fontSize: fontSize.md },
   countValue: { color: colors.text, fontSize: fontSize.md, fontWeight: "600" },
 
   sectionTitle: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontWeight: "700",
-    marginBottom: spacing.sm,
+    color: colors.textSecondary,
+    fontSize: fontSize.md,
+    fontWeight: "600",
+    marginTop: spacing.xs,
+  },
+  emptyWrap: {
+    alignItems: "center",
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
   },
   emptyText: {
     color: colors.textMuted,
     fontSize: fontSize.md,
     textAlign: "center",
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.md,
   },
 });
-
