@@ -140,6 +140,7 @@ model DeviceToken {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expoPushToken String   @unique
   platform      String   @default("android")
+  channelId     String   @default("default")
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
 
   @@map("device_tokens")

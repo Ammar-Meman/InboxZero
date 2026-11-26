@@ -7,9 +7,32 @@ import { sendTestPush } from "./notifier";
 
 export const notificationsRouter = Router();
 
+export const ALLOWED_CHANNEL_IDS = new Set([
+  "default",
+  "inboxzero_chime",
+  "inboxzero_pulse",
+  "inboxzero_cascade",
+  "inboxzero_custom",
+]);
+
+function assertValidChannelId(value: unknown): string {
+  if (typeof value !== "string" || !ALLOWED_CHANNEL_IDS.has(value)) {
+    throw new AppError(
+      400,
+      "VALIDATION_FAILED",
+      `channelId must be one of: ${Array.from(ALLOWED_CHANNEL_IDS).join(", ")}`,
+    );
+  }
+  return value;
+}
+
 notificationsRouter.post("/devices", authenticate, async (req, res) => {
   const { id: userId } = (req as AuthedRequest).user;
-  const body = req.body as { expoPushToken?: unknown; platform?: unknown };
+  const body = req.body as {
+    expoPushToken?: unknown;
+    platform?: unknown;
+    channelId?: unknown;
+  };
 
   const token = body.expoPushToken;
   if (typeof token !== "string" || !Expo.isExpoPushToken(token)) {
@@ -17,16 +40,51 @@ notificationsRouter.post("/devices", authenticate, async (req, res) => {
   }
 
   const platform = typeof body.platform === "string" ? body.platform : "android";
+  const channelId =
+    body.channelId !== undefined ? assertValidChannelId(body.channelId) : undefined;
 
   // Upsert by token: reinstalling the app can move a token to a different user.
   const device = await prisma.deviceToken.upsert({
     where: { expoPushToken: token },
-    create: { userId, expoPushToken: token, platform },
-    update: { userId, platform },
-    select: { id: true, platform: true, createdAt: true },
+    create: {
+      userId,
+      expoPushToken: token,
+      platform,
+      ...(channelId ? { channelId } : {}),
+    },
+    update: {
+      userId,
+      platform,
+      ...(channelId ? { channelId } : {}),
+    },
+    select: { id: true, platform: true, channelId: true, createdAt: true },
   });
 
   res.status(201).json(device);
+});
+
+notificationsRouter.get("/devices/sound", authenticate, async (req, res) => {
+  const { id: userId } = (req as AuthedRequest).user;
+  const device = await prisma.deviceToken.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    select: { channelId: true },
+  });
+  res.json({ channelId: device?.channelId ?? "inboxzero_chime" });
+});
+
+notificationsRouter.patch("/devices/sound", authenticate, async (req, res) => {
+  const { id: userId } = (req as AuthedRequest).user;
+  const body = req.body as { channelId?: unknown; expoPushToken?: unknown };
+  const channelId = assertValidChannelId(body.channelId);
+
+  const token = typeof body.expoPushToken === "string" ? body.expoPushToken : undefined;
+  const result = await prisma.deviceToken.updateMany({
+    where: token ? { userId, expoPushToken: token } : { userId },
+    data: { channelId },
+  });
+
+  res.json({ channelId, updated: result.count });
 });
 
 notificationsRouter.delete("/devices/:token", authenticate, async (req, res) => {

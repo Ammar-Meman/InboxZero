@@ -9,6 +9,24 @@ const ALERT_WINDOW_MS = 60 * 60 * 1000;
 
 export type AlertOutcome = "sent" | "skipped" | "already_sent" | "failed";
 
+type DeviceRow = { expoPushToken: string; channelId: string };
+
+/** Maps registered devices to high-priority push payloads targeting each device's channel. */
+function buildPushMessages(
+  devices: DeviceRow[],
+  payload: Omit<ExpoPushMessage, "to" | "sound" | "priority" | "channelId">,
+): ExpoPushMessage[] {
+  return devices
+    .filter((device) => Expo.isExpoPushToken(device.expoPushToken))
+    .map((device) => ({
+      ...payload,
+      to: device.expoPushToken,
+      sound: "default",
+      priority: "high",
+      channelId: device.channelId || "default",
+    }));
+}
+
 export async function sendAlertForEmail(emailId: string): Promise<AlertOutcome> {
   const email = await prisma.email.findUnique({ where: { id: emailId } });
 
@@ -32,17 +50,11 @@ export async function sendAlertForEmail(emailId: string): Promise<AlertOutcome> 
     throw err;
   }
 
-  const messages: ExpoPushMessage[] = devices
-    .filter((device) => Expo.isExpoPushToken(device.expoPushToken))
-    .map((device) => ({
-      to: device.expoPushToken,
-      title: "Important email",
-      body: `${email.senderDomain} · score ${email.priorityScore}`,
-      data: { emailId: email.id },
-      sound: "default",
-      priority: "high",
-      channelId: "default",
-    }));
+  const messages = buildPushMessages(devices, {
+    title: "Important email",
+    body: `${email.senderDomain} · score ${email.priorityScore}`,
+    data: { emailId: email.id },
+  });
 
   if (messages.length === 0) {
     await prisma.notificationLog.update({
@@ -94,16 +106,10 @@ export async function sendAlertForEmail(emailId: string): Promise<AlertOutcome> 
 /** Used by POST /notifications/test so the phone can be proven before real mail. */
 export async function sendTestPush(userId: string): Promise<{ sent: number }> {
   const devices = await prisma.deviceToken.findMany({ where: { userId } });
-  const messages: ExpoPushMessage[] = devices
-    .filter((device) => Expo.isExpoPushToken(device.expoPushToken))
-    .map((device) => ({
-      to: device.expoPushToken,
-      title: "InboxZero test",
-      body: "Push notifications are wired correctly.",
-      sound: "default",
-      priority: "high",
-      channelId: "default",
-    }));
+  const messages = buildPushMessages(devices, {
+    title: "InboxZero test",
+    body: "Push notifications are wired correctly.",
+  });
 
   if (messages.length === 0) return { sent: 0 };
 
