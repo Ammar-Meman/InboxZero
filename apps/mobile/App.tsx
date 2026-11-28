@@ -1,12 +1,21 @@
 import React, { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { isRunningInExpoGo } from "expo";
+import * as SplashScreen from "expo-splash-screen";
 import { AuthProvider, useAuth } from "./src/context/AuthContext";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { AppNavigator } from "./src/navigation/AppNavigator";
+import { SplashOverlay } from "./src/components/SplashOverlay";
 import { registerForPushNotifications } from "./src/lib/notifications";
 import { colors } from "./src/lib/theme";
+
+// Keep native splash visible until SplashOverlay renders cleanly.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+if (!isRunningInExpoGo()) {
+  SplashScreen.setOptions({ duration: 300, fade: true });
+}
 
 function Root() {
   const { user, loading } = useAuth();
@@ -18,15 +27,12 @@ function Root() {
     }
   }, [user]);
 
-  if (loading) {
-    return (
-      <View style={styles.splash}>
-        <ActivityIndicator color={colors.primary} size="large" />
-      </View>
-    );
-  }
-
-  return user ? <AppNavigator /> : <LoginScreen />;
+  return (
+    <View style={styles.root}>
+      {!loading ? user ? <AppNavigator /> : <LoginScreen /> : null}
+      <SplashOverlay ready={!loading} />
+    </View>
+  );
 }
 
 export default function App() {
@@ -41,10 +47,8 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  splash: {
+  root: {
     flex: 1,
     backgroundColor: colors.bg,
-    justifyContent: "center",
-    alignItems: "center",
   },
 });

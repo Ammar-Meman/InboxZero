@@ -5,19 +5,21 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#161920",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0f1115"
+      "backgroundColor": "#161920"
     },
     "ios": {
       "supportsTablet": false
     },
     "android": {
       "usesCleartextTraffic": true,
+      "backgroundColor": "#161920",
       "adaptiveIcon": {
-        "backgroundColor": "#0f1115",
+        "backgroundColor": "#161920",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -27,10 +29,25 @@
     },
     "plugins": [
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 150,
+          "resizeMode": "contain",
+          "backgroundColor": "#161920"
+        }
+      ],
+      [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
-          "color": "#4ade80"
+          "icon": "./assets/notification-icon.png",
+          "color": "#1659b5",
+          "defaultChannel": "inboxzero_chime",
+          "sounds": [
+            "./assets/sounds/inboxzero_chime.wav",
+            "./assets/sounds/inboxzero_pulse.wav",
+            "./assets/sounds/inboxzero_cascade.wav"
+          ]
         }
       ]
     ],
