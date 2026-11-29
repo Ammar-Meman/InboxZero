@@ -131,9 +131,9 @@ Deployment summary:
 
 ## Android APK
 
-- **Latest Android APK (Preview Build):** https://expo.dev/artifacts/eas/8skae6e0FB5FwfQeyAyF0w_d4KagZykwPUUPu-T4jic.apk
-- **Live Server URL (for Login -> Server settings if prompted):** `https://inboxzero-ajgw.onrender.com`
+- **Latest Android APK (Preview Build, configured for live Render API):** https://expo.dev/artifacts/eas/EyOYarwXWq8reCeEMHaVLOZkALbq20jK67u3xpmTz04.apk
+- **Live Server URL (pre-configured):** `https://inboxzero-ajgw.onrender.com`
 
 Install steps:
 1. Download the `.apk` on an Android device (allow installs from unknown sources if prompted).
-2. Open **InboxZero** -> tap **Server** below the sign-in card if needed and confirm `https://inboxzero-ajgw.onrender.com` is set, then create an account or sign in.
+2. Open **InboxZero** — it connects directly to `https://inboxzero-ajgw.onrender.com`, so you can immediately create an account or sign in.
