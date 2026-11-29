@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
 // ── Backend API URL ──────────────────────────────────────────
-// Default to the computer's current Wi-Fi LAN IP or env variable.
+// Reads EXPO_PUBLIC_API_URL from apps/mobile/.env (or falls back to localhost).
 // User can also customize this right from the login screen.
 const DEFAULT_API_BASE =
   process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
