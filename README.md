@@ -114,20 +114,26 @@ npm run dev -w apps/api
 
 ## Production Deployment
 
-InboxZero is designed to run on a long-lived Linux server (e.g., Oracle Cloud Ubuntu VM with PostgreSQL + Caddy automatic HTTPS + `systemd` + `crontab`):
-1. Build/start backend from the repo root:
+InboxZero backend (`apps/api`) runs live on **Render** backed by **Neon PostgreSQL**:
+- **Live Backend API URL:** `https://inboxzero-ajgw.onrender.com`
+- **Health Checks:** [`/health`](https://inboxzero-ajgw.onrender.com/health) (liveness) and [`/health/ready`](https://inboxzero-ajgw.onrender.com/health/ready) (Postgres readiness)
+
+Deployment summary:
+1. Build and start from repo root:
    ```bash
-   npm ci
-   npm run db:generate -w apps/api
-   npm run db:deploy -w apps/api
-   npm run start -w apps/api
+   npm ci --include=dev && npm run db:generate -w apps/api && npm run typecheck -w apps/api
+   npm run db:deploy -w apps/api && npm run start -w apps/api
    ```
-2. Terminate HTTPS via reverse proxy (Caddy/Nginx) to `127.0.0.1:4000`.
-3. Update Google OAuth Redirect URI (`/accounts/google/callback`) and Pub/Sub Push Endpoint (`/gmail/webhook?token=...`) to your HTTPS domain.
-4. Schedule a cron job every 12–24 hours calling `POST /gmail/catch-up` with header `x-cron-secret: $CRON_SECRET` to keep Gmail watches active.
+2. Configure `DATABASE_URL` (pooled Neon string) + `DIRECT_URL` (unpooled Neon string for Prisma migrations), OAuth callback (`https://inboxzero-ajgw.onrender.com/accounts/google/callback`), and Pub/Sub webhook (`https://inboxzero-ajgw.onrender.com/gmail/webhook`).
+3. Schedule external cron jobs (`cron-job.org`) for `/health` keep-alive and `POST /gmail/catch-up` (every 12 hours with `x-cron-secret`) to renew 7-day Gmail push watches.
 
 ---
 
 ## Android APK
 
-> *Production Android APK download link will be added here once cloud deployment is finalized.*
+- **Latest Android APK (Preview Build):** https://expo.dev/artifacts/eas/8skae6e0FB5FwfQeyAyF0w_d4KagZykwPUUPu-T4jic.apk
+- **Live Server URL (for Login -> Server settings if prompted):** `https://inboxzero-ajgw.onrender.com`
+
+Install steps:
+1. Download the `.apk` on an Android device (allow installs from unknown sources if prompted).
+2. Open **InboxZero** -> tap **Server** below the sign-in card if needed and confirm `https://inboxzero-ajgw.onrender.com` is set, then create an account or sign in.
