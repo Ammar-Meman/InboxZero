@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
+import { env } from "./config/env";
 import { logger } from "./lib/logger";
 import { requestId } from "./middleware/requestId";
 import { errorHandler, notFound } from "./middleware/errorHandler";
@@ -12,6 +13,7 @@ import { syncRouter } from "./modules/sync/sync.routes";
 import { emailsRouter } from "./modules/emails/emails.routes";
 import { gmailRouter } from "./modules/gmail/gmail.routes";
 import { notificationsRouter } from "./modules/notifications/notifications.routes";
+import { createPublicRouter } from "./modules/public/public.routes";
 
 export function createApp() {
   const app = express();
@@ -41,6 +43,9 @@ export function createApp() {
 
   app.use(express.json({ limit: "100kb" }));
 
+  if (env.PUBLIC_SUPPORT_EMAIL) {
+    app.use(createPublicRouter(env.PUBLIC_SUPPORT_EMAIL));
+  }
   app.use(healthRouter);
   app.use(authRouter);
   app.use(accountsRouter);
